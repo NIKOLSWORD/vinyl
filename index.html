@@ -18,7 +18,7 @@ body{position:fixed;inset:0;margin:0;background:var(--bg);color:var(--ink);font:
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 svg{display:block;width:26px;height:26px;fill:currentColor}
-h1,h2,.lyrics,.empty{font-family:"Covered By Your Grace","Comic Sans MS",cursive;font-weight:400}
+h1,h2,.lyrics,.empty,.owner{font-family:"Covered By Your Grace","Comic Sans MS",cursive;font-weight:400}
 
 main{height:100%;max-width:560px;overflow:hidden;overflow:clip;margin:auto;display:flex;flex-direction:column;gap:14px;
   padding:calc(18px + env(safe-area-inset-top)) 24px calc(18px + env(safe-area-inset-bottom))}
@@ -67,6 +67,8 @@ main{height:100%;max-width:560px;overflow:hidden;overflow:clip;margin:auto;displ
 .plain{margin:0}
 .empty{font-size:30px;line-height:1.15;margin:20px 0}
 
+.owner{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 -6px;font-size:clamp(30px,9vw,38px);line-height:1;transform:rotate(-2.5deg)}
+.owner[hidden]{display:none}.owner img{height:.95em;transform:rotate(14deg);filter:drop-shadow(0 2px 2px #0004)}
 .name{text-align:center;padding-top:10px}
 .name h1{text-wrap:balance;margin:0;font-size:clamp(42px,13vw,60px);line-height:.95;overflow-wrap:anywhere}
 .name p{margin:4px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -126,7 +128,7 @@ li[aria-current]{background:var(--pen)}
 .soon{flex:none;min-height:44px;padding:0 10px;font-size:14px;font-weight:700}
 
 @media(min-width:900px) and (min-height:560px),(orientation:landscape) and (max-height:559px){
-  main>*{grid-column:2}#stage{grid-column:1;overflow-x:clip}.name+div{grid-row:3}.controls{grid-row:4}.tabs{grid-row:5}
+  main>*{grid-column:2}#stage{grid-column:1;overflow-x:clip}.owner{grid-row:1;align-self:end;margin:0 0 8px}.name+div{grid-row:3}.controls{grid-row:4}.tabs{grid-row:5}
 }
 @media(min-width:900px) and (min-height:560px){
   main{max-width:1120px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px 64px;align-content:center;grid-template-rows:1fr auto auto auto auto 1fr;padding:40px}
@@ -137,13 +139,14 @@ li[aria-current]{background:var(--pen)}
   main{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:1fr auto auto auto auto 1fr;gap:5px 30px;
     padding:10px calc(20px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left))}
   #stage{grid-row:1/-1;height:100%;min-height:0}.name{grid-row:2;padding:0}.name h1{font-size:32px}.name p{font-size:14px;margin:0}
-  .controls button{width:44px;height:44px}#play{width:54px;height:54px}.tabs button{min-height:42px}.peek{width:32px;height:32px;margin:-16px;--far:-36px}
+  .owner{font-size:26px;margin:0;align-self:start}.controls button{width:44px;height:44px}#play{width:54px;height:54px}.tabs button{min-height:42px}.peek{width:32px;height:32px;margin:-16px;--far:-36px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <main id="app">
+  <p class="owner" hidden><span id="owner"></span><img src="img/stickers/butterfly.webp" alt=""></p>
   <section id="stage" aria-label="Record and lyrics">
     <div id="flip">
       <div class="side front" id="front">
@@ -214,7 +217,7 @@ async function openVault() {
 
   let data = null;                                       // newest song list if it comes quickly, else the saved one
   if (await cache?.match('d/pack.bin')) try {
-    const r = await fetch('d/pack.bin', {signal: AbortSignal.timeout(4000)}); if (!r.ok) throw 0;
+    const r = await fetch('d/pack.bin', {cache: 'no-cache', signal: AbortSignal.timeout(4000)}); if (!r.ok) throw 0;
     data = await r.clone().arrayBuffer(); cache.put('d/pack.bin', r).catch(() => {});
   } catch { data = await (await cache.match('d/pack.bin')).arrayBuffer(); }
   data ||= await download('d/pack.bin');
@@ -225,7 +228,7 @@ async function openVault() {
       pack = JSON.parse(new TextDecoder().decode(await unlock(key, data))); store.set(k);
     } catch {}
   if (!pack) throw Error('locked');
-  window.SONGS = pack.songs; window.ALBUMS = pack.albums; document.title = pack.name;
+  window.SONGS = pack.songs; window.ALBUMS = pack.albums; window.OWNER = pack.owner; document.title = pack.name;
   say('');
 
   const urls = new Map(), busy = new Map(), names = Object.fromEntries(SONGS.map(s => [s.id, 'd/' + s.file])), part = {};
@@ -574,6 +577,7 @@ if ('mediaSession' in navigator)
     try { navigator.mediaSession.setActionHandler(name, fn); } catch {}
 
 if (vault) $('app').classList.add('vault');
+$('owner').textContent = OWNER; $('owner').parentNode.hidden = !OWNER;
 showState();
 load(0, true);   // browsers that block sound until a tap show "Tap the record to play"
 }
