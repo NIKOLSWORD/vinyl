@@ -43,7 +43,7 @@ main{height:100%;max-width:560px;overflow:hidden;overflow:clip;margin:auto;displ
 #label::after{content:"";width:7%;height:7%;border-radius:50%;background:var(--bg);border:2px solid var(--v0)}
 #arm{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;filter:drop-shadow(0 5px 5px #0006)}
 #arm g{transform-origin:93px 9px;transform:rotate(var(--arm,-8deg));transition:transform .7s}
-#arm.lifted g{transform:rotate(-19deg) scale(1.05);transition:transform .22s ease-out}
+#arm.lifted g{transform:rotate(-15deg) scale(1.05);transition:transform .22s ease-out}
 .sticker{position:absolute;object-fit:contain;pointer-events:none;filter:drop-shadow(0 3px 3px #0005)}
 [data-lay="1"] .sticker:nth-of-type(1){left:-5%;top:-2%;width:34%;height:29%;transform:rotate(-14deg)}
 [data-lay="1"] .sticker:nth-of-type(2){left:-3%;bottom:-2%;width:26%;height:27%;transform:rotate(10deg)}
@@ -150,9 +150,7 @@ li[aria-current]{background:var(--pen)}
         <div id="deck">
           <div class="slide" id="slide"><button id="disc" aria-label="Play or pause. Hold for lyrics"><span id="label"></span></button>
           <img class="sticker" alt=""><img class="sticker" alt=""><img class="sticker" alt=""><img class="sticker" alt=""></div>
-          <svg id="arm" viewBox="0 0 100 100"><circle cx="93" cy="9" r="7.500" fill="#17131d" stroke="#fff" stroke-width=".8"/><g>
-            <path d="M93 2v46" stroke="#e8e8ef" stroke-width="2" stroke-linecap="round"/><path d="M93 2v46" stroke="#9a9aa8" stroke-width=".5"/>
-            <rect x="90.600" y="46" width="4.800" height="10" rx="1.200" fill="var(--hot)" stroke="#fff" stroke-width=".6"/><circle cx="93" cy="9" r="3.600" fill="#e8e8ef"/></g></svg>
+          <svg id="arm" viewBox="0 0 100 100"><g><image href="img/stickers/needle.webp" x="82.62" y="-1.26" width="20.10" height="62.16"/></g></svg>
         </div>
       </div>
       <div class="side back sheet" id="back" inert>
