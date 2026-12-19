@@ -34,6 +34,8 @@ main{height:100%;max-width:560px;overflow:hidden;overflow:clip;margin:auto;displ
 #disc{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;position:absolute;inset:3%;width:94%;height:94%;border-radius:50%;display:grid;place-items:center;animation:spin 5s linear infinite paused;
   background:conic-gradient(from 30deg,#fff0 0,#ffffff73 8%,#fff0 17%,#fff0 30%,#ffffff26 36%,#fff0 42%,#fff0 50%,#ffffff66 58%,#fff0 67%,#fff0 82%,#ffffff26 87%,#fff0 92%),repeating-radial-gradient(circle,var(--v1) 0 2px,var(--v2) 3px 4px);
   box-shadow:0 0 0 2px var(--v0),0 18px 40px #0007}
+.slide{position:absolute;inset:0}.twin{pointer-events:none}
+.front{touch-action:none}
 #label{transition:transform .6s}.held #label{transform:scale(.93)}
 .playing #disc{animation-play-state:running}
 @keyframes spin{to{transform:rotate(1turn)}}
@@ -41,6 +43,7 @@ main{height:100%;max-width:560px;overflow:hidden;overflow:clip;margin:auto;displ
 #label::after{content:"";width:7%;height:7%;border-radius:50%;background:var(--bg);border:2px solid var(--v0)}
 #arm{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;filter:drop-shadow(0 5px 5px #0006)}
 #arm g{transform-origin:93px 9px;transform:rotate(var(--arm,-8deg));transition:transform .7s}
+#arm.lifted g{transform:rotate(-19deg) scale(1.05);transition:transform .22s ease-out}
 .sticker{position:absolute;object-fit:contain;pointer-events:none;filter:drop-shadow(0 3px 3px #0005)}
 [data-lay="1"] .sticker:nth-of-type(1){left:-5%;top:-2%;width:34%;height:29%;transform:rotate(-14deg)}
 [data-lay="1"] .sticker:nth-of-type(2){left:-3%;bottom:-2%;width:26%;height:27%;transform:rotate(10deg)}
@@ -123,7 +126,7 @@ li[aria-current]{background:var(--pen)}
 .soon{flex:none;min-height:44px;padding:0 10px;font-size:14px;font-weight:700}
 
 @media(min-width:900px) and (min-height:560px),(orientation:landscape) and (max-height:559px){
-  main>*{grid-column:2}#stage{grid-column:1}.name+div{grid-row:3}.controls{grid-row:4}.tabs{grid-row:5}
+  main>*{grid-column:2}#stage{grid-column:1;overflow-x:clip}.name+div{grid-row:3}.controls{grid-row:4}.tabs{grid-row:5}
 }
 @media(min-width:900px) and (min-height:560px){
   main{max-width:1120px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px 64px;align-content:center;grid-template-rows:1fr auto auto auto auto 1fr;padding:40px}
@@ -145,8 +148,8 @@ li[aria-current]{background:var(--pen)}
     <div id="flip">
       <div class="side front" id="front">
         <div id="deck">
-          <button id="disc" aria-label="Play or pause. Hold for lyrics"><span id="label"></span></button>
-          <img class="sticker" alt=""><img class="sticker" alt=""><img class="sticker" alt=""><img class="sticker" alt="">
+          <div class="slide" id="slide"><button id="disc" aria-label="Play or pause. Hold for lyrics"><span id="label"></span></button>
+          <img class="sticker" alt=""><img class="sticker" alt=""><img class="sticker" alt=""><img class="sticker" alt=""></div>
           <svg id="arm" viewBox="0 0 100 100"><circle cx="93" cy="9" r="7.500" fill="#17131d" stroke="#fff" stroke-width=".8"/><g>
             <path d="M93 2v46" stroke="#e8e8ef" stroke-width="2" stroke-linecap="round"/><path d="M93 2v46" stroke="#9a9aa8" stroke-width=".5"/>
             <rect x="90.600" y="46" width="4.800" height="10" rx="1.200" fill="var(--hot)" stroke="#fff" stroke-width=".6"/><circle cx="93" cy="9" r="3.600" fill="#e8e8ef"/></g></svg>
@@ -286,17 +289,20 @@ const song = () => SONGS[queue[at]], albumOf = s => ALBUMS[s.album];
 const clock = s => isFinite(s) ? Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0') : '0:00';
 
 /* ---- playing ---- */
+function dress(box, s) {
+  box.dataset.lay = s.lay;
+  box.querySelector('#label').style.backgroundImage = `url("${albumOf(s).cover}")`;
+  box.querySelectorAll('.sticker').forEach((e, n) => { const src = `img/stickers/${s.stickers[n]}.webp`; if (e.getAttribute('src') !== src) e.src = src; });
+}
 function load(i, play) {
   at = (i + queue.length) % queue.length;
   const s = song(), a = albumOf(s);
   source(s);
   for (const [k, v] of Object.entries({bg: s.bg, ink: s.ink, hot: s.hot, 'on-hot': s.on, pen: s.pen, rail: s.ink + '4d', v0: s.vinyl[0], v1: s.vinyl[1], v2: s.vinyl[2]})) root.style.setProperty('--' + k, v);
-  root.dataset.lay = s.lay;
+  dress($('slide'), s);
   document.querySelector('meta[name=theme-color]').content = s.bg;
   $('title').textContent = s.title;
   $('lyrics').setAttribute('aria-label', 'Lyrics for ' + s.title);
-  $('label').style.backgroundImage = `url("${a.cover}")`;
-  document.querySelectorAll('.sticker').forEach((e, n) => { e.src = `img/stickers/${s.stickers[n]}.webp`; });
   document.querySelectorAll('.peek').forEach((e, n) => { e.src = `img/stickers/${s.stickers[[2, 0, 1, 3][n]]}.webp`; });
   if ('mediaSession' in navigator && window.MediaMetadata)
     navigator.mediaSession.metadata = new MediaMetadata({title: s.title, artist: vault.artist, album: a.name, artwork: [{src: new URL(a.cover, location.href).href, sizes: '640x640', type: 'image/jpeg'}]});
@@ -331,8 +337,8 @@ function start() {
   audio.play().catch(e => { showState(); if (e.name === 'NotAllowedError') $('note').textContent = 'Tap the record to play'; });
 }
 const toggle = () => audio.paused ? start() : audio.pause();
-const next = () => load(at + 1, true);
-const prev = () => { if (place() > 3) { jump(0); start(); } else load(at - 1, true); };
+const next = () => roll(1, at + 1);
+const prev = () => { if (place() > 3) { jump(0); start(); } else roll(-1, at - 1); };
 const flag = (id, on) => $(id).setAttribute('aria-pressed', on), isOn = id => $(id).getAttribute('aria-pressed') === 'true';
 
 function shuffle() {
@@ -358,7 +364,7 @@ function drawQueue() {
     text.append(el('b', '', s.title));
     if (i === at) text.append(el('small', '', 'Now playing'));
     img.style.borderColor = s.vinyl[1];
-    pick.append(img, text); pick.onclick = () => { $('sheet').close(); load(i, true); };
+    pick.append(img, text); pick.onclick = () => { $('sheet').close(); i === at ? load(i, true) : roll(i > at ? 1 : -1, i); };
     li.append(pick);
     if (i === at) li.setAttribute('aria-current', 'true');
     else if (i !== at + 1) {
@@ -462,6 +468,66 @@ function flip(over) {
   $('flip').classList.toggle('over', over); $('front').inert = over; $('back').inert = !over; flag('sing', over);
   if (over) { active = -1; touched = 0; paint(); }
 }
+
+/* ---- changing records: the old one rolls out, the new one rolls in, and the needle waits ---- */
+let moves = [], twins = [], drag = null, dragged = false, drop = 0;
+const slide = $('slide'), still = matchMedia('(prefers-reduced-motion:reduce)');
+const width = () => $('deck').offsetWidth, gap = () => width() * .56 + ($('stage').clientWidth + 48) / 2;      // far enough to be out of sight
+const shift = x => `translateX(${x}px)`, turn = x => x / (Math.PI * width() * .94) * 360 + 'deg';             // rolls like a wheel
+const lift = up => $('arm').classList.toggle('lifted', up);
+const put = (box, x) => { box.style.transform = x ? shift(x) : ''; box.firstElementChild.style.rotate = x ? turn(x) : ''; };
+function twin(s) {                           // a stand-in record that keeps its own song's look
+  const box = slide.cloneNode(true), spin = e => e.firstElementChild.getAnimations().find(a => a.animationName === 'spin');
+  box.classList.add('twin'); box.inert = true; box.setAttribute('aria-hidden', 'true');
+  for (const [k, v] of [['bg', s.bg], ['v0', s.vinyl[0]], ['v1', s.vinyl[1]], ['v2', s.vinyl[2]]]) box.style.setProperty('--' + k, v);
+  dress(box, s); slide.after(box); twins.push(box);
+  const a = spin(box), b = spin(slide); if (a && b) a.currentTime = b.currentTime;
+  return box;
+}
+function settle() {
+  clearTimeout(drop); moves.forEach(m => m.cancel()); twins.forEach(t => t.remove());
+  moves = []; twins = []; put(slide, 0);
+}
+function glide(list, easing, ms) {
+  moves = list.flatMap(([box, from, to]) => [box.animate({transform: [shift(from), shift(to)]}, {duration: ms, easing, fill: 'both'}),
+    box.firstElementChild.animate({rotate: [turn(from), turn(to)]}, {duration: ms, easing, fill: 'both'})]);
+  drop = setTimeout(() => lift(false), ms * .85);
+  moves[0].onfinish = settle;
+}
+function roll(dir, i, x = 0) {
+  settle();
+  if (document.hidden || still.matches || isOn('sing')) { lift(false); return load(i, true); }
+  const old = twin(song()), far = gap();
+  load(i, true);                             // starts the music at once, inside her swipe
+  lift(true);
+  glide([[old, x, -dir * far], [slide, x + dir * far, 0]], x ? 'cubic-bezier(.2,.7,.3,1)' : 'cubic-bezier(.5,.05,.25,1)', x ? 520 : 680);
+}
+$('front').addEventListener('pointerdown', e => {
+  dragged = false;
+  if (e.isPrimary && !e.button) drag = {x: e.clientX, y: e.clientY, t: e.timeStamp, dx: 0, on: false};
+});
+$('front').addEventListener('pointermove', e => {
+  if (!drag || !e.isPrimary) return;
+  const dx = e.clientX - drag.x;
+  if (!drag.on) {
+    if (held || still.matches || Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(e.clientY - drag.y) * 1.2) return;
+    drag.on = dragged = true; letGo(); settle(); lift(true);
+    try { $('front').setPointerCapture(e.pointerId); } catch {}
+    const near = d => SONGS[queue[(at + d + queue.length) % queue.length]];
+    drag.right = twin(near(1)); drag.left = twin(near(-1));
+  }
+  drag.dx = dx;
+  const far = gap(); put(slide, dx); put(drag.right, dx + far); put(drag.left, dx - far);
+});
+function endDrag(e) {
+  const d = drag; drag = null;
+  if (!d?.on) return;
+  const fast = Math.abs(d.dx) / Math.max(1, e.timeStamp - d.t) > .45, far = gap();
+  if (e.type === 'pointerup' && (Math.abs(d.dx) > width() * .28 || (fast && Math.abs(d.dx) > 30))) return roll(d.dx < 0 ? 1 : -1, at + (d.dx < 0 ? 1 : -1), d.dx);
+  glide([[slide, d.dx, 0], [d.right, d.dx + far, far], [d.left, d.dx - far, -far]], 'cubic-bezier(.3,1.4,.5,1)', 320);      // not far enough: roll back
+}
+$('front').addEventListener('pointerup', endDrag); $('front').addEventListener('pointercancel', endDrag);
+$('front').addEventListener('click', e => { if (dragged) { e.stopPropagation(); e.preventDefault(); dragged = false; } }, true);      // a swipe is not a tap
 
 /* ---- buttons ---- */
 $('play').onclick = toggle; $('next').onclick = next; $('prev').onclick = prev; $('shuffle').onclick = shuffle;
