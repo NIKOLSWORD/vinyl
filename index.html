@@ -88,7 +88,7 @@ input::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(
 #play:active{transform:scale(.88)}
 .playbox{position:relative}
 .peek{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 2px 2px #0005);
-  transform:rotate(var(--a)) translateY(-49px) rotate(calc(var(--r) - var(--a)));transition:transform .55s cubic-bezier(.3,1.8,.5,1) var(--d);animation:sway 2.6s ease-in-out infinite}
+  transform:rotate(var(--a)) translateY(var(--far,-49px)) rotate(calc(var(--r) - var(--a)));transition:transform .55s cubic-bezier(.3,1.8,.5,1) var(--d);animation:sway 2.6s ease-in-out infinite}
 .playing .peek{transform:rotate(calc(var(--a) - 80deg)) scale(.2);transition:transform .3s ease-in;animation-play-state:paused}
 @keyframes sway{0%,100%{rotate:-4deg}50%{rotate:4deg}}
 .vault .playbox::before{content:"";position:absolute;inset:-34px;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .4s;
@@ -122,11 +122,20 @@ li[aria-current]{background:var(--pen)}
 .pick small{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .soon{flex:none;min-height:44px;padding:0 10px;font-size:14px;font-weight:700}
 
+@media(min-width:900px) and (min-height:560px),(orientation:landscape) and (max-height:559px){
+  main>*{grid-column:2}#stage{grid-column:1}.name+div{grid-row:3}.controls{grid-row:4}.tabs{grid-row:5}
+}
 @media(min-width:900px) and (min-height:560px){
   main{max-width:1120px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px 64px;align-content:center;grid-template-rows:1fr auto auto auto auto 1fr;padding:40px}
   #stage{grid-row:1/-1;height:100%}.name{grid-row:2}.name h1{font-size:76px}
 }
 @media(max-height:620px){main{gap:8px}.name h1{font-size:36px}#play{width:60px;height:60px}.tabs button{min-height:44px}#stage{min-height:150px}}
+@media(orientation:landscape) and (max-height:559px){            /* phone held sideways: record on the left, buttons on the right */
+  main{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:1fr auto auto auto auto 1fr;gap:5px 30px;
+    padding:10px calc(20px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left))}
+  #stage{grid-row:1/-1;height:100%;min-height:0}.name{grid-row:2;padding:0}.name h1{font-size:32px}.name p{font-size:14px;margin:0}
+  .controls button{width:44px;height:44px}#play{width:54px;height:54px}.tabs button{min-height:42px}.peek{width:32px;height:32px;margin:-16px;--far:-36px}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
