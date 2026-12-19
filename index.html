@@ -175,6 +175,7 @@ li[aria-current]{background:var(--pen)}
 // Web version only: fetches the locked files and opens them with the key from the link (the part after #, which browsers never send to the server).
 const enc = new TextEncoder(), wait = ms => new Promise(r => setTimeout(r, ms)), say = t => { document.getElementById('note').textContent = t; };
 async function openVault() {
+  const worker = navigator.serviceWorker?.register('sw.js').catch(() => null);      // saves the page itself, so start it first
   const store = {get: () => { try { return localStorage.getItem('vinyl-key'); } catch { return null; } }, set: k => { try { localStorage.setItem('vinyl-key', k); } catch {} }};
   const cache = await (window.caches ? caches.open('vinyl-songs').catch(() => null) : null);
   const unlock = async (key, data) => crypto.subtle.decrypt({name: 'AES-GCM', iv: data.slice(0, 12)}, key, data.slice(12));
@@ -224,12 +225,16 @@ async function openVault() {
     })().catch(e => { busy.delete(id); throw e; }));
     return busy.get(id);
   }
-  let saving = false;
+  let saving = false, fresh = false;
   async function saveAll() {                             // every song goes onto the phone, so later visits need no internet
     if (!cache || saving) return; saving = true;
-    let fresh = 0;
     try {
-      for (const s of SONGS) if (!await cache.match(names[s.id])) { const r = await fetch(names[s.id]); if (!r.ok) throw Error(r.status); await cache.put(names[s.id], r); fresh++; }
+      for (const [i, s] of SONGS.entries()) if (!await cache.match(names[s.id])) {
+        fresh = true; vault.onsaving?.(i, SONGS.length);
+        const r = await fetch(names[s.id]); if (!r.ok) throw Error(r.status); await cache.put(names[s.id], r);
+      }
+      await worker;                                      // only say "saved" when the page itself is saved too
+      for (let n = 0; !await caches.match('./'); n++) { if (n > 30) throw Error('page not saved'); await wait(1000); }
       const now = new Set(Object.values(names).map(n => new URL(n, location.href).href));
       for (const q of await cache.keys()) if (!now.has(q.url) && !q.url.endsWith('pack.bin')) cache.delete(q);      // songs that were replaced
       vault.saved = true; if (fresh) vault.onsaved?.();
@@ -257,7 +262,6 @@ async function openVault() {
     const tabs = new BroadcastChannel('vinyl'), audio = document.getElementById('audio');
     tabs.onmessage = () => audio.pause(); audio.addEventListener('play', () => tabs.postMessage('mine'));
   }
-  if (navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 function locked() { document.getElementById('title').textContent = 'this record is locked'; say('Hold your phone to the vinyl to play it.'); document.getElementById('app').classList.add('locked'); addEventListener('hashchange', () => location.reload()); }
 </script>
@@ -311,7 +315,8 @@ function loadingNote() {
 }
 if (vault) {
   vault.onpart = id => { if (id === song().id) loadingNote(); };
-  vault.onsaved = () => { if (quiet) return; const t = 'All songs saved. Plays without internet now'; $('note').textContent = t; setTimeout(() => { if ($('note').textContent === t) $('note').textContent = audio.paused ? 'Tap the record to play' : ''; }, 6000); };
+  vault.onsaving = (i, n) => { if (!quiet && $('app').classList.contains('started')) $('note').textContent = `Saving songs for offline: ${i} of ${n}. Keep this open`; };
+  vault.onsaved = () => { if (quiet) return; const t = 'All songs saved. Works without internet now'; $('note').textContent = t; setTimeout(() => { if ($('note').textContent === t) $('note').textContent = audio.paused ? 'Tap the record to play' : ''; }, 6000); };
 }
 function start() {
   audio.play().catch(e => { showState(); if (e.name === 'NotAllowedError') $('note').textContent = 'Tap the record to play'; });
