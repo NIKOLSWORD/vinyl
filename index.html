@@ -74,14 +74,14 @@ main{height:100%;max-width:560px;overflow:hidden;overflow:clip;margin:auto;displ
 .name p{margin:4px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #note{font-weight:700;font-size:15px;line-height:20px;min-height:20px}      /* always keeps its line, so nothing moves when the text comes and goes */
 
-.seek{position:relative;height:42px;margin:-6px 0;--p:0}
+.seek{position:relative;height:42px;margin:-6px 0}
 .seek canvas{position:absolute;inset:0;width:100%;height:100%}
 .seek input{-webkit-appearance:none;appearance:none;position:absolute;inset:0;display:block;width:100%;height:100%;margin:0;background:none;cursor:pointer;border-radius:12px}
 .seek input::-webkit-slider-runnable-track{height:42px;background:none}
 .seek input::-moz-range-track{height:42px;background:none}
 .seek input::-webkit-slider-thumb{-webkit-appearance:none;width:42px;height:42px;background:none;border:0}
 .seek input::-moz-range-thumb{width:42px;height:42px;background:none;border:0}
-#knob{position:absolute;top:1px;left:calc((100% - 42px)*var(--p) + 1px);width:40px;height:40px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 2px 2px #0005)}
+#knob{position:absolute;top:1px;left:1px;width:40px;height:40px;object-fit:contain;pointer-events:none;will-change:transform;filter:drop-shadow(0 2px 2px #0005)}
 .times{display:flex;justify-content:space-between;font-size:14px;font-variant-numeric:tabular-nums}
 
 .controls,.tabs{display:flex;align-items:center;justify-content:space-between}
@@ -389,7 +389,6 @@ function drawQueue() {
 function progress() {
   const d = size(), share = d ? place() / d : 0;
   if (!seeking) { $('seek').value = share * 1000; $('now').textContent = clock(place()); }
-  $('seek').parentNode.style.setProperty('--p', $('seek').value / 1000);
   $('seek').setAttribute('aria-valuetext', $('now').textContent + ' of ' + clock(d));
   $('total').textContent = clock(d);
   $('arm').style.setProperty('--arm', audio.paused ? '-8deg' : share * 15 + 'deg');   // the needle moves inward as the song plays
@@ -411,28 +410,23 @@ const level = (t, band) => {                 // 0 to 1: band 0 is the bass, 1 th
   const at = t * 20, i = Math.floor(at), v = n => beat[n * 2 + band] / 63 || 0;
   return beat && t >= 0 ? v(i) + (v(i + 1) - v(i)) * (at - i) : 0;
 };
-function tune() {                            // a new song or a new width: the resting shape is the whole song at a glance
+function tune() {                            // a new song or a new width
   const s = song(), box = wave.getBoundingClientRect(), dots = Math.min(3, devicePixelRatio || 1), W = wave.offsetWidth, n = Math.max(8, Math.floor(W / GAP));
   if (!box.width) return;
   wave.width = W * dots; wave.height = wave.offsetHeight * dots; brush.setTransform(dots, 0, 0, dots, 0, 0);
   if (beat?.id !== s.id) { beat = s.beat ? Uint8Array.from(s.beat, c => LEVELS.indexOf(c)) : null; if (beat) beat.id = s.id; }
-  shape = Array.from({length: n}, (_, i) => {
-    if (!beat) return .5 + .3 * Math.sin(i * 1.7) * Math.sin(i * .6);
-    const from = Math.floor(i / n * beat.length), to = Math.max(from + 1, Math.floor((i + 1) / n * beat.length)); let sum = 0;
-    for (let k = from; k < to; k++) sum += beat[k]; return sum / (to - from) / 63;
-  });
-  const lo = Math.min(...shape), hi = Math.max(...shape); shape = shape.map(v => .25 + .75 * (hi > lo ? (v - lo) / (hi - lo) : .5));
+  shape = Array(n).fill(0);
   ripple();
 }
 function ripple() {                          // beats start at the sticker and run outwards
-  const W = wave.offsetWidth, H = wave.offsetHeight, s = song(), t = audio.currentTime, x = 21 + (W - 42) * $('seek').value / 1000, step = W / shape.length;
-  const high = shape.map((v, i) => { const far = Math.abs((i + .5) * step - x) / W; return v * (.5 - .2 * swell) + swell * level(t - far * .5, i % 2) * (.75 - .3 * far); });
+  const W = wave.offsetWidth, H = wave.offsetHeight, s = song(), t = audio.currentTime, share = seeking || !size() ? $('seek').value / 1000 : Math.min(1, place() / size()), x = 21 + (W - 42) * share, step = W / shape.length;
+  const high = shape.map((_, i) => { const far = Math.abs((i + .5) * step - x) / W; return swell * level(t - far * .5, i % 2) ** .65 * (1 - .3 * far); });      // silence is a straight line
   brush.clearRect(0, 0, W, H);
   for (const [from, to, color] of [[0, x, s.ink], [x, W, s.ink + '66']]) {
     brush.save(); brush.beginPath(); brush.rect(from, 0, to - from, H); brush.clip(); brush.fillStyle = brush.strokeStyle = color;
     stroke(high, step, W, H); brush.restore();
   }
-  $('knob').style.transform = seeking ? 'scale(1.25)' : `scale(${1 + .2 * swell * level(t, 0)}) rotate(${swell * 7 * Math.sin(t * 2.4)}deg)`;
+  $('knob').style.transform = `translateX(${x - 21}px) ` + (seeking ? 'scale(1.25)' : `scale(${1 + .2 * swell * level(t, 0)}) rotate(${swell * 7 * Math.sin(t * 2.4)}deg)`);      // moved every frame, between whole pixels too
 }
 function sway() {
   const on = !audio.paused && !quiet && !still.matches;
@@ -441,7 +435,7 @@ function sway() {
 }
 const GAP = 7;
 function stroke(high, step, W, H) {          // one loose pen line, like her handwriting
-  const y = i => H / 2 + (i % 2 ? 1 : -1) * Math.min(1, high[i] * 1.7) * (H / 2 - 3), x = i => (i + .5) * step;
+  const y = i => H / 2 + (i % 2 ? 1 : -1) * Math.min(1, high[i] * 1.3) * (H / 2 - 3), x = i => (i + .5) * step;
   brush.lineWidth = 3; brush.lineCap = brush.lineJoin = 'round'; brush.beginPath(); brush.moveTo(1.5, H / 2);
   for (let i = 0; i < high.length; i++) { const px = i ? x(i - 1) : 1.5, py = i ? y(i - 1) : H / 2, mid = (px + x(i)) / 2; brush.bezierCurveTo(mid, py, mid, y(i), x(i), y(i)); }
   brush.stroke();
