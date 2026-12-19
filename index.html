@@ -191,7 +191,12 @@ async function openVault() {
     }
   };
 
-  const data = await download('d/pack.bin');
+  let data = null;                                       // newest song list if it comes quickly, else the saved one
+  if (await cache?.match('d/pack.bin')) try {
+    const r = await fetch('d/pack.bin', {signal: AbortSignal.timeout(4000)}); if (!r.ok) throw 0;
+    data = await r.clone().arrayBuffer(); cache.put('d/pack.bin', r).catch(() => {});
+  } catch { data = await (await cache.match('d/pack.bin')).arrayBuffer(); }
+  data ||= await download('d/pack.bin');
   let key, pack;
   for (const k of [location.hash.slice(1), store.get()]) if (k && !pack)
     try {
@@ -215,6 +220,19 @@ async function openVault() {
     })().catch(e => { busy.delete(id); throw e; }));
     return busy.get(id);
   }
+  let saving = false;
+  async function saveAll() {                             // every song goes onto the phone, so later visits need no internet
+    if (!cache || saving) return; saving = true;
+    let fresh = 0;
+    try {
+      for (const s of SONGS) if (!await cache.match(names[s.id])) { const r = await fetch(names[s.id]); if (!r.ok) throw Error(r.status); await cache.put(names[s.id], r); fresh++; }
+      const now = new Set(Object.values(names).map(n => new URL(n, location.href).href));
+      for (const q of await cache.keys()) if (!now.has(q.url) && !q.url.endsWith('pack.bin')) cache.delete(q);      // songs that were replaced
+      vault.saved = true; if (fresh) vault.onsaved?.();
+    } catch { setTimeout(saveAll, 15000); }
+    saving = false;
+  }
+  navigator.storage?.persist?.().catch(() => {});        // ask the browser not to clear them
   const silent = new Uint8Array(44 + 8000).fill(128), v = new DataView(silent.buffer);       // one quiet second, so her tap counts while a song loads
   [['RIFF', 0], ['WAVEfmt ', 8], ['data', 36]].forEach(([t, at]) => silent.set(enc.encode(t), at));
   [[4, 8036], [16, 16], [24, 8000], [28, 8000], [40, 8000]].forEach(([at, n]) => v.setUint32(at, n, true));
@@ -228,6 +246,7 @@ async function openVault() {
       await get(now);
       if (wanted[0] === now && wanted[1] === next) await get(next);
       for (const [id, url] of urls) if (!wanted.includes(id)) { URL.revokeObjectURL(url); urls.delete(id); busy.delete(id); }
+      saveAll();
     },
   };
   if (window.BroadcastChannel) {                         // tapping the tag again opens a new tab: only the newest one plays
@@ -286,7 +305,10 @@ function loadingNote() {
   const n = vault.part[song().id];
   $('note').textContent = n === -1 ? 'no internet. trying again...' : 'dropping the needle' + (n ? `... ${n}%` : '...');
 }
-if (vault) vault.onpart = id => { if (id === song().id) loadingNote(); };
+if (vault) {
+  vault.onpart = id => { if (id === song().id) loadingNote(); };
+  vault.onsaved = () => { if (quiet) return; const t = 'All songs saved. Plays without internet now'; $('note').textContent = t; setTimeout(() => { if ($('note').textContent === t) $('note').textContent = audio.paused ? 'Tap the record to play' : ''; }, 6000); };
+}
 function start() {
   audio.play().catch(e => { showState(); if (e.name === 'NotAllowedError') $('note').textContent = 'Tap the record to play'; });
 }
