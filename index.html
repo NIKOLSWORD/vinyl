@@ -248,7 +248,7 @@ async function openVault() {
   }
   let saving = false, fresh = false;
   async function saveAll() {                             // every song goes onto the phone, so later visits need no internet
-    if (!cache || saving) return; saving = true;
+    if (!cache || saving || vault.saved) return; saving = true;
     try {
       for (const [i, s] of SONGS.entries()) if (!await cache.match(names[s.id])) {
         fresh = true; vault.onsaving?.(i, SONGS.length);
@@ -258,7 +258,7 @@ async function openVault() {
       for (let n = 0; !await caches.match('./'); n++) { if (n > 30) throw Error('page not saved'); await wait(1000); }
       const now = new Set(Object.values(names).map(n => new URL(n, location.href).href));
       for (const q of await cache.keys()) if (!now.has(q.url) && !q.url.endsWith('pack.bin')) cache.delete(q);      // songs that were replaced
-      vault.saved = true; if (fresh) vault.onsaved?.();
+      vault.saved = true; if (fresh) vault.onsaved?.(); fresh = false;      // said once, not after every song
     } catch { setTimeout(saveAll, 15000); }
     saving = false;
   }
@@ -340,7 +340,7 @@ function loadingNote() {
 if (vault) {
   vault.onpart = id => { if (id === song().id) loadingNote(); };
   vault.onsaving = (i, n) => { if (!quiet && $('app').classList.contains('started')) $('note').textContent = `Saving for offline: ${i} of ${n}. Keep this open`; };
-  vault.onsaved = () => { if (quiet) return; const t = 'All songs saved. Works without internet now'; $('note').textContent = t; setTimeout(() => { if ($('note').textContent === t) $('note').textContent = audio.paused ? 'Tap the record to play' : ''; }, 6000); };
+  vault.onsaved = () => { if (quiet) return void setTimeout(vault.onsaved, 1500); const t = 'All songs saved. Works without internet now'; $('note').textContent = t; setTimeout(() => { if ($('note').textContent === t) $('note').textContent = audio.paused ? 'Tap the record to play' : ''; }, 6000); };
 }
 function start() {
   audio.play().catch(e => { showState(); if (e.name === 'NotAllowedError') $('note').textContent = 'Tap the record to play'; });
