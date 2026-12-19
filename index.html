@@ -72,7 +72,7 @@ main{height:100%;max-width:560px;overflow:hidden;overflow:clip;margin:auto;displ
 .name{text-align:center;padding-top:10px}
 .name h1{text-wrap:balance;margin:0;font-size:clamp(42px,13vw,60px);line-height:.95;overflow-wrap:anywhere}
 .name p{margin:4px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-#note{font-weight:700}
+#note{font-weight:700;font-size:15px;line-height:20px;min-height:20px}      /* always keeps its line, so nothing moves when the text comes and goes */
 
 input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;height:30px;margin:0;background:none;cursor:pointer;--p:0%}
 input::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(90deg,var(--ink) var(--p),var(--rail) var(--p))}
@@ -102,6 +102,7 @@ input::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(
 .vault:not(.started) #play{animation:invite 2s ease-in-out infinite}
 @keyframes glow{0%,100%{opacity:0;transform:scale(.8)}50%{opacity:.85;transform:none}}
 @keyframes invite{50%{transform:scale(1.07)}}
+.vault:not(.started) #deck{scale:.88}.started #deck{transition:scale 1s cubic-bezier(.3,1.25,.4,1)}      /* the record zooms in on the first play */
 .locked>:not(.name){visibility:hidden}
 .toggle{position:relative}
 .toggle[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -337,7 +338,7 @@ function loadingNote() {
 }
 if (vault) {
   vault.onpart = id => { if (id === song().id) loadingNote(); };
-  vault.onsaving = (i, n) => { if (!quiet && $('app').classList.contains('started')) $('note').textContent = `Saving songs for offline: ${i} of ${n}. Keep this open`; };
+  vault.onsaving = (i, n) => { if (!quiet && $('app').classList.contains('started')) $('note').textContent = `Saving for offline: ${i} of ${n}. Keep this open`; };
   vault.onsaved = () => { if (quiet) return; const t = 'All songs saved. Works without internet now'; $('note').textContent = t; setTimeout(() => { if ($('note').textContent === t) $('note').textContent = audio.paused ? 'Tap the record to play' : ''; }, 6000); };
 }
 function start() {
