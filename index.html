@@ -91,8 +91,12 @@ input::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(
   transform:rotate(var(--a)) translateY(-49px) rotate(calc(var(--r) - var(--a)));transition:transform .55s cubic-bezier(.3,1.8,.5,1) var(--d);animation:sway 2.6s ease-in-out infinite}
 .playing .peek{transform:rotate(calc(var(--a) - 80deg)) scale(.2);transition:transform .3s ease-in;animation-play-state:paused}
 @keyframes sway{0%,100%{rotate:-4deg}50%{rotate:4deg}}
-.vault:not(.started) #play{animation:invite 1.6s ease-in-out infinite}
-@keyframes invite{50%{transform:scale(1.09);box-shadow:0 0 0 4px #fff,0 0 0 13px #ffffff59,0 8px 18px #0005}}
+.vault .playbox::before{content:"";position:absolute;inset:-34px;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .4s;
+  background:radial-gradient(closest-side,#fffc 50%,#fff6 68%,#fff2 84%,#fff0 100%)}
+.vault:not(.started) .playbox::before{animation:glow 2s ease-in-out infinite}
+.vault:not(.started) #play{animation:invite 2s ease-in-out infinite}
+@keyframes glow{0%,100%{opacity:0;transform:scale(.8)}50%{opacity:.85;transform:none}}
+@keyframes invite{50%{transform:scale(1.07)}}
 .locked>:not(.name){visibility:hidden}
 .toggle{position:relative}
 .toggle[aria-pressed=true]{background:var(--ink);color:var(--bg)}
