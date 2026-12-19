@@ -102,7 +102,8 @@ input::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(
 .vault:not(.started) #play{animation:invite 2s ease-in-out infinite}
 @keyframes glow{0%,100%{opacity:0;transform:scale(.8)}50%{opacity:.85;transform:none}}
 @keyframes invite{50%{transform:scale(1.07)}}
-.vault:not(.started) #deck{scale:.88}.started #deck{transition:scale 1s cubic-bezier(.3,1.25,.4,1)}      /* the record zooms in on the first play */
+#deck{transition:scale .9s cubic-bezier(.3,1.25,.4,1)}      /* the record zooms in on play and eases back on pause; the short wait skips the gap between songs */
+#app:not(.playing) #deck,.vault:not(.started) #deck{scale:.9;transition:scale .6s cubic-bezier(.4,0,.2,1) .15s}
 .locked>:not(.name){visibility:hidden}
 .toggle{position:relative}
 .toggle[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -526,9 +527,9 @@ $('front').addEventListener('pointermove', e => {
     const near = d => SONGS[queue[(at + d + queue.length) % queue.length]];
     drag.right = twin(near(1)); drag.left = twin(near(-1));
   }
-  drag.dx = dx;
+  const x = drag.dx = dx / ($('deck').getBoundingClientRect().width / width());      // a paused record is smaller: keep it under the finger
   if (still.matches) return;
-  const far = gap(); put(slide, dx); put(drag.right, dx + far); put(drag.left, dx - far);
+  const far = gap(); put(slide, x); put(drag.right, x + far); put(drag.left, x - far);
 });
 function endDrag(e) {
   const d = drag; drag = null;
