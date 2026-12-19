@@ -186,6 +186,12 @@ li[aria-current]{background:var(--pen)}
 const enc = new TextEncoder(), wait = ms => new Promise(r => setTimeout(r, ms)), say = t => { document.getElementById('note').textContent = t; };
 async function openVault() {
   const worker = navigator.serviceWorker?.register('sw.js').catch(() => null);      // saves the page itself, so start it first
+  if (navigator.serviceWorker?.controller) {              // a tab left open picks up a new version by itself, but never mid-song
+    const audio = document.getElementById('audio'); let newer = false, back = false;
+    const refresh = () => { if (newer && back && audio.paused) location.reload(); };
+    navigator.serviceWorker.addEventListener('controllerchange', () => { newer = true; refresh(); });
+    document.addEventListener('visibilitychange', async () => { if (!document.hidden) { back = true; refresh(); (await worker)?.update().catch(() => {}); } });
+  }
   const store = {get: () => { try { return localStorage.getItem('vinyl-key'); } catch { return null; } }, set: k => { try { localStorage.setItem('vinyl-key', k); } catch {} }};
   const cache = await (window.caches ? caches.open('vinyl-songs').catch(() => null) : null);
   const unlock = async (key, data) => crypto.subtle.decrypt({name: 'AES-GCM', iv: data.slice(0, 12)}, key, data.slice(12));
@@ -508,22 +514,26 @@ $('front').addEventListener('pointermove', e => {
   if (!drag || !e.isPrimary) return;
   const dx = e.clientX - drag.x;
   if (!drag.on) {
-    if (held || still.matches || Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(e.clientY - drag.y) * 1.2) return;
-    drag.on = dragged = true; letGo(); settle(); lift(true);
+    if (held || Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(e.clientY - drag.y) * 1.2) return;
+    drag.on = dragged = true; letGo(); settle();
+    if (still.matches) { drag.dx = dx; return; }
+    lift(true);
     try { $('front').setPointerCapture(e.pointerId); } catch {}
     const near = d => SONGS[queue[(at + d + queue.length) % queue.length]];
     drag.right = twin(near(1)); drag.left = twin(near(-1));
   }
   drag.dx = dx;
+  if (still.matches) return;
   const far = gap(); put(slide, dx); put(drag.right, dx + far); put(drag.left, dx - far);
 });
 function endDrag(e) {
   const d = drag; drag = null;
   if (!d?.on) return;
   const fast = Math.abs(d.dx) / Math.max(1, e.timeStamp - d.t) > .45, far = gap();
-  if (e.type === 'pointerup' && (Math.abs(d.dx) > width() * .28 || (fast && Math.abs(d.dx) > 30))) return roll(d.dx < 0 ? 1 : -1, at + (d.dx < 0 ? 1 : -1), d.dx);
-  glide([[slide, d.dx, 0], [d.right, d.dx + far, far], [d.left, d.dx - far, -far]], 'cubic-bezier(.3,1.4,.5,1)', 320);      // not far enough: roll back
+  if (Math.abs(d.dx) > width() * .28 || (fast && Math.abs(d.dx) > 30)) return roll(d.dx < 0 ? 1 : -1, at + (d.dx < 0 ? 1 : -1), d.dx);
+  if (d.right) glide([[slide, d.dx, 0], [d.right, d.dx + far, far], [d.left, d.dx - far, -far]], 'cubic-bezier(.3,1.4,.5,1)', 320);      // not far enough: roll back
 }
+$('front').addEventListener('touchmove', e => { if (e.cancelable) e.preventDefault(); }, {passive: false});      // keeps Safari from taking the drag
 $('front').addEventListener('pointerup', endDrag); $('front').addEventListener('pointercancel', endDrag);
 $('front').addEventListener('click', e => { if (dragged) { e.stopPropagation(); e.preventDefault(); dragged = false; } }, true);      // a swipe is not a tap
 
